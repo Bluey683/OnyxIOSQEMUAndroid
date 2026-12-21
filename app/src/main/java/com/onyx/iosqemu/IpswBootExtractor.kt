@@ -33,7 +33,7 @@ object IpswBootExtractor {
                         val entry = zip.nextEntry ?: break
                         entries++
                         require(entries <= MAX_ENTRIES) { "IPSW has too many ZIP entries." }
-                        val normalized = entry.name.replace('\\\\', '/')
+                        val normalized = entry.name.replace('\\', '/')
                         val lower = normalized.lowercase()
                         val leaf = lower.substringAfterLast('/')
                         val wanted = leaf == "buildmanifest.plist" ||
