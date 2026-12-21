@@ -43,6 +43,7 @@ object IpswInspector {
         var hasRestorePlist = false
         var productVersion: String? = null
         var productBuildVersion: String? = null
+        var metadataSource: String? = null
         val productTypes = linkedSetOf<String>()
         val deviceClasses = linkedSetOf<String>()
         val boardConfigs = linkedSetOf<String>()
