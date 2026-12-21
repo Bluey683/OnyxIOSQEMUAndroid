@@ -89,7 +89,7 @@ class MainActivity : Activity() {
             setPadding(8, 20, 8, 8)
         }
         val downloaderDescription = TextView(this).apply {
-            text = "Choose an Apple device, view its picture and select firmware. The app downloads the direct Apple CDN URL."
+            text = "Browse all firmware versions listed for each compatible iPhone, from the earliest iOS releases through iOS 27 when available. Select a build to download its direct Apple IPSW."
             textSize = 14f
             setPadding(8, 4, 8, 12)
         }
@@ -240,7 +240,10 @@ class MainActivity : Activity() {
                         0L, false
                     ))
                 }
-                found.sortWith(compareByDescending<IpswFirmware> { it.version }.thenBy { it.build })
+                found.sortWith(Comparator { a, b ->
+                    val versionOrder = compareVersions(b.version, a.version)
+                    if (versionOrder != 0) versionOrder else b.build.compareTo(a.build)
+                })
 
                 runOnUiThread {
                     firmwares = found
@@ -251,7 +254,7 @@ class MainActivity : Activity() {
                     downloaderStatus.text = if (found.isEmpty()) {
                         "No IPSW download links were found for this device."
                     } else {
-                        "Found ${found.size} firmware entries. Direct download links point to Apple's CDN."
+                        "Found ${found.size} firmware builds for this model, including old and unsigned releases when listed. Direct links point to Apple's CDN."
                     }
                     if (found.isNotEmpty()) updateFirmwareActions()
                 }
@@ -274,6 +277,19 @@ class MainActivity : Activity() {
                 }
             }
         }.start()
+    }
+
+    // Compare dotted numeric versions correctly (10.0 is newer than 9.3).
+    private fun compareVersions(left: String, right: String): Int {
+        val leftParts = Regex("\\d+").findAll(left).mapNotNull { it.value.toIntOrNull() }.toList()
+        val rightParts = Regex("\\d+").findAll(right).mapNotNull { it.value.toIntOrNull() }.toList()
+        val count = maxOf(leftParts.size, rightParts.size)
+        for (index in 0 until count) {
+            val a = leftParts.getOrElse(index) { 0 }
+            val b = rightParts.getOrElse(index) { 0 }
+            if (a != b) return a.compareTo(b)
+        }
+        return left.compareTo(right, ignoreCase = true)
     }
 
     private fun loadDeviceImage(device: IpswDevice) {
