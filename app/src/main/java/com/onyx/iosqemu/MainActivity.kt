@@ -71,6 +71,17 @@ class MainActivity : Activity() {
                     appendLine("Entries scanned: ${report.entryCount}")
                     appendLine("BuildManifest.plist: ${if (report.hasBuildManifest) "found" else "not found"}")
                     appendLine("Restore.plist: ${if (report.hasRestorePlist) "found" else "not found"}")
+                    appendLine("iOS version: ${report.productVersion ?: "unknown"}")
+                    appendLine("Build: ${report.productBuildVersion ?: "unknown"}")
+                    if (report.supportedProductTypes.isNotEmpty()) {
+                        appendLine("Product types: ${report.supportedProductTypes.joinToString()}")
+                    }
+                    if (report.deviceClasses.isNotEmpty()) {
+                        appendLine("Device classes: ${report.deviceClasses.joinToString()}")
+                    }
+                    if (report.boardConfigs.isNotEmpty()) {
+                        appendLine("Board configs: ${report.boardConfigs.joinToString()}")
+                    }
                     if (report.importantEntries.isNotEmpty()) {
                         appendLine()
                         appendLine("Important files:")
