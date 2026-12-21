@@ -44,4 +44,4 @@ The selected source reference is [samhenrigold/qemu-ios](https://github.com/samh
 
 ## RAW virtual disk
 
-The planned default disk is RAW (`.img`). Example: `qemu-img create -f raw iphone-storage.img 16G`. `qemu-img` creates/manages the image container; it does not create partitions or format an iOS filesystem. A separate, device-specific partitioning stage is required. The Android qemu-img binary and disk manager UI are not implemented yet.
+The planned default disk is RAW (`.img`). Example: `qemu-img create -f raw iphone-storage.img 16G`. `qemu-img` creates/manages the image container; it does not create partitions or format an iOS filesystem. A separate, device-specific partitioning stage is required. The app now includes a RAW image creator (1–128 GiB) using Android's Storage Access Framework and file truncation. It creates an empty sparse RAW file where the selected provider supports it. This is format-compatible with RAW images, but it does not invoke the qemu-img executable. The Android qemu-img binary and disk partitioning are still pending.
