@@ -33,3 +33,11 @@ This is host GPU diagnostics, not direct GPU passthrough into iOS and not proof 
 The Android UI reads the Vulkan hardware version exposed through PackageManager and distinguishes Vulkan 1.1 from 1.2 or newer. The manifest declares Vulkan 1.1 as an optional device feature so lower-capability phones are not excluded from installing the app.
 
 This is capability reporting only. It does not create a Vulkan instance, enumerate physical-device extensions, or connect Vulkan to QEMU. A future native NDK backend must query the actual Vulkan loader/device at runtime and select a compatible renderer. Devices without Vulkan 1.1+ must use a separately supported fallback or report that accelerated Vulkan mode is unavailable.
+
+## Selected QEMU-iOS backend research
+
+The selected upstream source is [samhenrigold/qemu-ios](https://github.com/samhenrigold/qemu-ios), reviewed at commit `5cf978107abc26e3a5cb60996b964c0ad39424ef`. It reports device-specific machines for legacy iPod touch, iPhone 2G/3GS/4/5 and iPad 1. Android/ARM64 porting and guest boot validation remain outstanding. See [QEMU-iOS upstream integration research](QEMU_IOS_UPSTREAM.md).
+
+## RAW virtual disks
+
+RAW is the planned default image format. `qemu-img` creates/resizes the image container, but does not create a partition table or filesystem. A separate partitioning stage must use a verified device-specific layout. Never modify an image with qemu-img while QEMU has it open.
