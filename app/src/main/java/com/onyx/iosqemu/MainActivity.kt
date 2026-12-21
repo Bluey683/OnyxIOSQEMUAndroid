@@ -58,6 +58,21 @@ class MainActivity : Activity() {
     private var firmwares: List<IpswFirmware> = emptyList()
     private var loadingDevices = false
     private var loadingFirmwares = false
+    private val eventLogs = java.util.Collections.synchronizedList(mutableListOf<String>())
+    private lateinit var logsView: TextView
+
+    private fun addLog(level: String, message: String) {
+        val line = "${java.text.SimpleDateFormat("HH:mm:ss.SSS", java.util.Locale.US).format(java.util.Date())} [$level] $message"
+        synchronized(eventLogs) {
+            eventLogs.add(line)
+            while (eventLogs.size > 500) eventLogs.removeAt(0)
+        }
+        if (::logsView.isInitialized) runOnUiThread { logsView.text = eventLogs.joinToString("\\n") }
+        android.util.Log.println(
+            when (level) { "ERROR" -> android.util.Log.ERROR; "WARN" -> android.util.Log.WARN; else -> android.util.Log.INFO },
+            "OnyxIOSQEMU", message
+        )
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -153,6 +168,38 @@ class MainActivity : Activity() {
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 if (!loadingFirmwares && position in firmwares.indices) updateFirmwareActions()
             }
+        }
+
+        val logsTitle = TextView(this).apply {
+            text = "Boot / System Logs"
+            textSize = 22f
+            setPadding(8, 20, 8, 8)
+        }
+        logsView = TextView(this).apply {
+            text = "No events yet. Boot engine is not connected."
+            textSize = 12f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setTextIsSelectable(true)
+            setPadding(8, 8, 8, 8)
+        }
+        val logsActions = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(Button(this@MainActivity).apply {
+                text = "Copy logs"
+                setOnClickListener {
+                    val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    clipboard.setPrimaryClip(android.content.ClipData.newPlainText("OnyxIOSQEMU logs", logsView.text))
+                    Toast.makeText(this@MainActivity, "Logs copied", Toast.LENGTH_SHORT).show()
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+            addView(Button(this@MainActivity).apply {
+                text = "Clear"
+                setOnClickListener {
+                    synchronized(eventLogs) { eventLogs.clear() }
+                    logsView.text = "Logs cleared."
+                    addLog("INFO", "Log buffer cleared")
+                }
+            }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
         val layout = LinearLayout(this).apply {
