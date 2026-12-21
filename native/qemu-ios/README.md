@@ -42,3 +42,20 @@ interchangeable with the M68 iPhone device data.
 
 Audit upstream and dependency licenses before redistribution. The build must
 not package Apple firmware; users select firmware they are authorized to use.
+
+
+## M68 firmware preflight validator
+
+After preparing the IPSW with the upstream FirmwareKit workflow, validate the
+output and the separately obtained S5L8900 bootrom before attempting to launch
+QEMU:
+
+```sh
+python3 native/validate-m68-firmware.py DEV --bootrom /path/to/bootrom_s5l8900
+```
+
+The validator checks for non-empty `iBoot.bin`, `nor.bin`, NAND files,
+`device.lock.json`, and the M68 machine's `imei` and `wifi-mac` values.
+It does not extract/decrypt an IPSW, generate FirmwareKit assets, or prove
+that the firmware can boot. Keep Apple firmware and bootrom files outside the
+repository.
