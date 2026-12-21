@@ -19,3 +19,10 @@ Track each iOS release and device family independently. Do not mark a version su
 ## Android memory
 
 4 GB is a minimum device target for the application, not a promise that a full guest OS can run. QEMU TCG can be slow and memory-intensive; expose conservative configurable guest RAM limits and handle low-memory failures.
+
+
+## Android GPU diagnostics and acceleration boundary
+
+The app creates an OpenGL ES 2.0 context through Android and reports the GL vendor, renderer and version. This identifies the graphics implementation exposed by the device driver and flags common software renderers.
+
+This is host GPU diagnostics, not direct GPU passthrough into iOS and not proof that QEMU is using hardware acceleration. QEMU acceleration requires a compatible Android QEMU build, a supported renderer/display backend and a guest graphics device with a compatible driver. Generic iOS IPSW guests do not automatically provide a VirtIO-GPU driver. Do not advertise real guest GPU acceleration until the complete path is implemented and tested.
