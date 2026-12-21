@@ -37,7 +37,7 @@ object IpswInspector {
                     val entry = zip.nextEntry ?: break
                     count++
                     val name = entry.name
-                    val normalized = name.replace('\\\\', '/')
+                    val normalized = name.replace('\\', '/')
                     val lower = normalized.lowercase()
 
                     if (lower.endsWith("buildmanifest.plist")) {
