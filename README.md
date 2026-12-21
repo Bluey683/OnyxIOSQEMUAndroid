@@ -37,3 +37,11 @@ The Android app uses the Storage Access Framework to select an `.ipsw` file. The
 ## Legal and safety
 
 Use firmware you are authorized to access. Do not bypass device security, activation, signing, or account protections. QEMU integration and iOS boot compatibility remain research tasks.
+
+## QEMU-iOS upstream research
+
+The selected source reference is [samhenrigold/qemu-ios](https://github.com/samhenrigold/qemu-ios), reviewed at commit `5cf978107abc26e3a5cb60996b964c0ad39424ef`. It documents device-specific machines for legacy iPod touch, iPhone 2G/3GS/4/5 and iPad 1. It is **not yet included or built for Android**. The Android NDK/ARM64 port, JNI bridge and physical-device boot tests remain to be done. See [docs/QEMU_IOS_UPSTREAM.md](docs/QEMU_IOS_UPSTREAM.md).
+
+## RAW virtual disk
+
+The planned default disk is RAW (`.img`). Example: `qemu-img create -f raw iphone-storage.img 16G`. `qemu-img` creates/manages the image container; it does not create partitions or format an iOS filesystem. A separate, device-specific partitioning stage is required. The Android qemu-img binary and disk manager UI are not implemented yet.
