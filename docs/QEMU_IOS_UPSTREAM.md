@@ -24,6 +24,36 @@ This is a source reference only. It has NOT been vendored, cross-compiled for An
 
 This is not universal iPhone/iOS support. Firmware compatibility is device/build-specific.
 
+## First target: original iPhone / iPhone OS 1.0
+
+The first target is the original iPhone (iPhone1,1 / M68AP), not an iPod
+touch. Upstream's `docs/m68/README.md` documents iPhone OS 1.0 build
+`1A543a` booting with QEMU machine `iPhone-2G` on the S5L8900 SoC.
+
+- IPSW input: `iPhone1,1_1.0_1A543a_Restore.ipsw`
+- Device identifier: `m68ap-1A543a`
+- QEMU machine: `iPhone-2G`
+- Firmware preparation: upstream FirmwareKit, not direct IPSW boot.
+
+The documented preparation command is:
+
+```sh
+firmwarekit create \\
+  --catalog LightTouchMac/Resources/firmware-catalog.json \\
+  --id m68ap-1A543a \\
+  --ipsw iPhone1,1_1.0_1A543a_Restore.ipsw \\
+  --out DEV \\
+  --guest-tools GUEST_TOOLS
+```
+
+This creates device-specific assets such as `DEV/iBoot.bin`, `DEV/nand`,
+`DEV/nor.bin` and `DEV/device.lock.json`. QEMU also needs the S5L8900
+bootrom. The NAND/NOR/bootrom assets for iPod touch 1G or 2G must not be
+substituted for the M68 iPhone's prepared device assets.
+
+The Android app's current IPSW extractor is only a ZIP asset extractor; it is
+not FirmwareKit and does not produce a bootable `DEV` directory.
+
 ## Android ARM64 port plan
 
 1. Pin the upstream revision and audit all dependencies and licenses.
