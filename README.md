@@ -24,6 +24,12 @@ Experimental Android front end for researching iOS firmware analysis and QEMU-ba
 
 Open the repository in Android Studio with Android SDK and JDK 17 or newer. Let Gradle sync, then build the `app` module.
 
+## Online IPSW downloader
+
+The app queries the IPSW.me v4 device catalog, lets the user choose a device, attempts to display that device's catalog image, and lists firmware builds. The selected firmware's direct Apple CDN URL is passed to Android DownloadManager; the IPSW is saved in the public Downloads folder. The iPhone 2G (iPhone1,1) includes the supplied historical iOS 1.0 build 1A543a Apple URL as a fallback if the catalog does not return it. The downloader needs internet access. Device pictures depend on image metadata published by IPSW.me and may be unavailable for some models.
+
+The app does not install firmware onto a physical iPhone. Downloaded IPSW files can be selected in the local inspector; downloading does not make them bootable in QEMU.
+
 ## Current prototype
 
 The Android app uses the Storage Access Framework to select an `.ipsw` file. The read-only inspector scans ZIP entries with entry-count and expanded-data limits, reports whether `BuildManifest.plist` and `Restore.plist` are present, and lists selected kernel/boot/disk image filenames. It does not extract files, parse binary property lists, verify Apple signatures, decrypt firmware, or start iOS. The scan can stop at its safety limits, so an incomplete scan is not a definitive invalid-package result.
