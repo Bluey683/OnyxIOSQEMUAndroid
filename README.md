@@ -26,7 +26,7 @@ Open the repository in Android Studio with Android SDK and JDK 17 or newer. Let 
 
 ## Current prototype
 
-The Android app uses the Storage Access Framework to select an `.ipsw` file and checks its ZIP signature. This is only a basic container check; it does not verify Apple signatures, decrypt firmware, extract a bootable image, or start iOS.
+The Android app uses the Storage Access Framework to select an `.ipsw` file. The read-only inspector scans ZIP entries with entry-count and expanded-data limits, reports whether `BuildManifest.plist` and `Restore.plist` are present, and lists selected kernel/boot/disk image filenames. It does not extract files, parse binary property lists, verify Apple signatures, decrypt firmware, or start iOS. The scan can stop at its safety limits, so an incomplete scan is not a definitive invalid-package result.
 
 ## Legal and safety
 
