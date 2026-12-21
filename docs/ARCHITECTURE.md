@@ -26,3 +26,10 @@ Track each iOS release and device family independently. Do not mark a version su
 The app creates an OpenGL ES 2.0 context through Android and reports the GL vendor, renderer and version. This identifies the graphics implementation exposed by the device driver and flags common software renderers.
 
 This is host GPU diagnostics, not direct GPU passthrough into iOS and not proof that QEMU is using hardware acceleration. QEMU acceleration requires a compatible Android QEMU build, a supported renderer/display backend and a guest graphics device with a compatible driver. Generic iOS IPSW guests do not automatically provide a VirtIO-GPU driver. Do not advertise real guest GPU acceleration until the complete path is implemented and tested.
+
+
+## Vulkan capability detection
+
+The Android UI reads the Vulkan hardware version exposed through PackageManager and distinguishes Vulkan 1.1 from 1.2 or newer. The manifest declares Vulkan 1.1 as an optional device feature so lower-capability phones are not excluded from installing the app.
+
+This is capability reporting only. It does not create a Vulkan instance, enumerate physical-device extensions, or connect Vulkan to QEMU. A future native NDK backend must query the actual Vulkan loader/device at runtime and select a compatible renderer. Devices without Vulkan 1.1+ must use a separately supported fallback or report that accelerated Vulkan mode is unavailable.
