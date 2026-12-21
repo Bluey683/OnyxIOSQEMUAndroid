@@ -37,7 +37,10 @@ class MainActivity : Activity() {
         }
 
         gpuStatus = TextView(this).apply { text = "GPU: initializing OpenGL ES..."; textSize = 14f; setPadding(12, 12, 12, 12) }
-        gpuView = GpuDiagnosticsView(this) { gpuStatus.text = it }
+        gpuView = GpuDiagnosticsView(this) {
+            gpuStatus.text = it + "\n" + VulkanDiagnostics.report(this)
+        }
+        gpuStatus.text = VulkanDiagnostics.report(this)
 
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
