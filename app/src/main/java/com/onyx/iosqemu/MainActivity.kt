@@ -395,8 +395,10 @@ class MainActivity : Activity() {
                 buildString {
                     appendLine(report.message)
                     appendLine("Entries scanned: ${report.entryCount}")
-                    appendLine("BuildManifest.plist: ${if (report.hasBuildManifest) "found" else "not found"}")
+                    val legacyRestoreOnly = !report.hasBuildManifest && report.hasRestorePlist && report.metadataSource == "Restore.plist"
+                    appendLine("BuildManifest.plist: ${if (report.hasBuildManifest) "found" else if (legacyRestoreOnly) "not used by this legacy IPSW" else "not found"}")
                     appendLine("Restore.plist: ${if (report.hasRestorePlist) "found" else "not found"}")
+                    report.metadataSource?.let { appendLine("Metadata source: $it") }
                     appendLine("iOS version: ${report.productVersion ?: "unknown"}")
                     appendLine("Build: ${report.productBuildVersion ?: "unknown"}")
                     if (report.supportedProductTypes.isNotEmpty()) {
