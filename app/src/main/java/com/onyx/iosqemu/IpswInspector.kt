@@ -25,6 +25,7 @@ object IpswInspector {
         val importantEntries: List<String>,
         val hasBuildManifest: Boolean,
         val hasRestorePlist: Boolean,
+        val metadataSource: String?,
         val productVersion: String?,
         val productBuildVersion: String?,
         val supportedProductTypes: List<String>,
@@ -98,6 +99,9 @@ object IpswInspector {
                             try {
                                 val root = PropertyListParser.parse(ByteArrayInputStream(bytes.toByteArray()))
                                 if (root is NSDictionary) {
+                                    if (metadataSource == null) {
+                                        metadataSource = if (isBuildManifest) "BuildManifest.plist" else "Restore.plist"
+                                    }
                                     productVersion = productVersion ?: root.stringValue("ProductVersion")
                                     productBuildVersion = productBuildVersion ?: root.stringValue("ProductBuildVersion")
                                     root.arrayValue("SupportedProductTypes").forEach { productTypes.add(it) }
@@ -131,9 +135,13 @@ object IpswInspector {
 
         val message = when {
             !complete -> "Inspection stopped at the safety limit. Results may be incomplete."
-            productVersion != null -> "Restore manifest parsed successfully."
+            hasBuildManifest && metadataSource == "BuildManifest.plist" && productVersion != null ->
+                "BuildManifest.plist parsed successfully."
+            !hasBuildManifest && hasRestorePlist && metadataSource == "Restore.plist" && productVersion != null ->
+                "Legacy IPSW detected: Restore.plist parsed successfully. BuildManifest.plist is not required for this firmware format."
             hasBuildManifest -> "BuildManifest.plist found, but version metadata could not be parsed."
-            else -> "ZIP scan completed, but BuildManifest.plist was not found."
+            hasRestorePlist -> "Restore.plist found, but legacy version metadata could not be parsed."
+            else -> "ZIP scan completed, but no supported restore manifest was found."
         }
 
         return Report(
@@ -141,6 +149,7 @@ object IpswInspector {
             importantEntries = important.toList(),
             hasBuildManifest = hasBuildManifest,
             hasRestorePlist = hasRestorePlist,
+            metadataSource = metadataSource,
             productVersion = productVersion,
             productBuildVersion = productBuildVersion,
             supportedProductTypes = productTypes.toList().take(30),
