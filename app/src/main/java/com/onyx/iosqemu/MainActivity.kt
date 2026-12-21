@@ -1,19 +1,57 @@
 package com.onyx.iosqemu
 
 import android.app.Activity
+import android.app.DownloadManager
 import android.content.Intent
+import android.graphics.BitmapFactory
 import android.net.Uri
-import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.os.Environment
 import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.AdapterView
+import android.widget.ArrayAdapter
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
+import android.widget.Spinner
 import android.widget.TextView
+import android.widget.Toast
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+
+private data class IpswDevice(val name: String, val identifier: String) {
+    override fun toString() = "$name ($identifier)"
+}
+private data class IpswFirmware(
+    val version: String,
+    val build: String,
+    val url: String,
+    val size: Long,
+    val signed: Boolean
+) {
+    override fun toString() =
+        "iOS $version ($build) · ${if (size > 0) size / (1024 * 1024) else "?"} MB · ${if (signed) "Signed" else "Unsigned"}"
+}
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var gpuStatus: TextView
     private lateinit var gpuView: GpuDiagnosticsView
+    private lateinit var deviceSpinner: Spinner
+    private lateinit var firmwareSpinner: Spinner
+    private lateinit var deviceImage: ImageView
+    private lateinit var downloaderStatus: TextView
+    private lateinit var downloadButton: Button
+    private lateinit var installPageButton: Button
+    private var devices: List<IpswDevice> = emptyList()
+    private var firmwares: List<IpswFirmware> = emptyList()
+    private var loadingDevices = false
+    private var loadingFirmwares = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -24,7 +62,6 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 24)
         }
-
         val importButton = Button(this).apply {
             text = "Import IPSW"
             setOnClickListener {
@@ -36,22 +73,88 @@ class MainActivity : Activity() {
             }
         }
 
-        gpuStatus = TextView(this).apply { text = "GPU: initializing OpenGL ES..."; textSize = 14f; setPadding(12, 12, 12, 12) }
+        gpuStatus = TextView(this).apply {
+            text = "GPU: initializing OpenGL ES..."
+            textSize = 14f
+            setPadding(12, 12, 12, 12)
+        }
         gpuView = GpuDiagnosticsView(this) {
             gpuStatus.text = it + "\n" + VulkanDiagnostics.report(this)
         }
         gpuStatus.text = VulkanDiagnostics.report(this)
 
+        val downloaderTitle = TextView(this).apply {
+            text = "Online IPSW Downloader"
+            textSize = 22f
+            setPadding(8, 20, 8, 8)
+        }
+        val downloaderDescription = TextView(this).apply {
+            text = "Choose an Apple device, view its picture and select firmware. The app downloads the direct Apple CDN URL."
+            textSize = 14f
+            setPadding(8, 4, 8, 12)
+        }
+        deviceImage = ImageView(this).apply {
+            contentDescription = "Picture of selected Apple device"
+            scaleType = ImageView.ScaleType.FIT_CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, 220
+            )
+        }
+        deviceSpinner = Spinner(this)
+        firmwareSpinner = Spinner(this)
+        downloaderStatus = TextView(this).apply {
+            text = "Loading device catalog..."
+            setPadding(8, 12, 8, 12)
+        }
+        downloadButton = Button(this).apply {
+            text = "Download IPSW from Apple"
+            isEnabled = false
+            setOnClickListener { downloadSelectedFirmware() }
+        }
+        installPageButton = Button(this).apply {
+            text = "Open IPSW.me install page"
+            isEnabled = false
+            setOnClickListener { openInstallPage() }
+        }
+
+        deviceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!loadingDevices && position in devices.indices) {
+                    deviceImage.setImageDrawable(null)
+                    loadDeviceImage(devices[position])
+                    loadFirmwares(devices[position])
+                }
+            }
+        }
+        firmwareSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: AdapterView<*>?) = Unit
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                if (!loadingFirmwares && position in firmwares.indices) updateFirmwareActions()
+            }
+        }
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
+            gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24, 24, 24, 24)
             addView(importButton)
             addView(gpuStatus)
-            addView(gpuView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 160))
+            addView(gpuView, LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, 160
+            ))
+            addView(downloaderTitle)
+            addView(downloaderDescription)
+            addView(deviceImage)
+            addView(deviceSpinner)
+            addView(firmwareSpinner)
+            addView(downloaderStatus)
+            addView(downloadButton)
+            addView(installPageButton)
             addView(status)
         }
-        setContentView(layout)
+        setContentView(ScrollView(this).apply { addView(layout) })
+        loadDevices()
     }
 
     override fun onResume() {
@@ -64,6 +167,193 @@ class MainActivity : Activity() {
         super.onPause()
     }
 
+    private fun loadDevices() {
+        if (loadingDevices) return
+        loadingDevices = true
+        downloaderStatus.text = "Connecting to IPSW.me device catalog..."
+        Thread {
+            try {
+                val json = JSONArray(httpGet("https://api.ipsw.me/v4/devices"))
+                val found = ArrayList<IpswDevice>()
+                for (i in 0 until json.length()) {
+                    val item = json.getJSONObject(i)
+                    val identifier = item.optString("identifier")
+                    val name = item.optString("name")
+                    if (identifier.isNotBlank() && name.isNotBlank()) {
+                        found.add(IpswDevice(name, identifier))
+                    }
+                }
+                found.sortBy { it.name.lowercase() }
+                runOnUiThread {
+                    devices = found
+                    loadingDevices = false
+                    deviceSpinner.adapter = ArrayAdapter(
+                        this, android.R.layout.simple_spinner_dropdown_item, devices
+                    )
+                    downloaderStatus.text = "Loaded ${devices.size} Apple devices."
+                    val oldIPhone = devices.indexOfFirst { it.identifier == "iPhone1,1" }
+                    if (oldIPhone >= 0) deviceSpinner.setSelection(oldIPhone)
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    loadingDevices = false
+                    downloaderStatus.text =
+                        "Could not load device catalog: ${e.message ?: "network error"}"
+                }
+            }
+        }.start()
+    }
+
+    private fun loadFirmwares(device: IpswDevice) {
+        loadingFirmwares = true
+        downloadButton.isEnabled = false
+        installPageButton.isEnabled = false
+        downloaderStatus.text = "Loading firmware list for ${device.name}..."
+        Thread {
+            try {
+                val endpoint = "https://api.ipsw.me/v4/device/${Uri.encode(device.identifier)}?type=ipsw"
+                val root = JSONObject(httpGet(endpoint))
+                val array = root.optJSONArray("firmwares") ?: JSONArray()
+                val found = ArrayList<IpswFirmware>()
+                for (i in 0 until array.length()) {
+                    val item = array.getJSONObject(i)
+                    val directUrl = item.optString("url")
+                    if (directUrl.startsWith("https://") &&
+                        (directUrl.startsWith("https://secure-appldnld.apple.com/") ||
+                         directUrl.startsWith("https://updates.cdn-apple.com/"))) {
+                        found.add(IpswFirmware(
+                            item.optString("version", "unknown"),
+                            item.optString("buildid", "unknown"),
+                            directUrl,
+                            item.optLong("filesize", 0L),
+                            item.optBoolean("signed", false)
+                        ))
+                    }
+                }
+
+                // Keep the exact historical iPhone 2G IPSW URL supplied for this project.
+                if (device.identifier == "iPhone1,1" &&
+                    found.none { it.build == "1A543a" }) {
+                    found.add(IpswFirmware(
+                        "1.0", "1A543a",
+                        "https://secure-appldnld.apple.com/iPhone/061-3538.20070629.B7vXa/iPhone1,1_1.0_1A543a_Restore.ipsw",
+                        0L, false
+                    ))
+                }
+                found.sortWith(compareByDescending<IpswFirmware> { it.version }.thenBy { it.build })
+
+                runOnUiThread {
+                    firmwares = found
+                    loadingFirmwares = false
+                    firmwareSpinner.adapter = ArrayAdapter(
+                        this, android.R.layout.simple_spinner_dropdown_item, firmwares
+                    )
+                    downloaderStatus.text = if (found.isEmpty()) {
+                        "No IPSW download links were found for this device."
+                    } else {
+                        "Found ${found.size} firmware entries. Direct download links point to Apple's CDN."
+                    }
+                    if (found.isNotEmpty()) updateFirmwareActions()
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    loadingFirmwares = false
+                    downloaderStatus.text =
+                        "Could not load firmware list: ${e.message ?: "network error"}"
+                    if (device.identifier == "iPhone1,1") {
+                        firmwares = listOf(IpswFirmware(
+                            "1.0", "1A543a",
+                            "https://secure-appldnld.apple.com/iPhone/061-3538.20070629.B7vXa/iPhone1,1_1.0_1A543a_Restore.ipsw",
+                            0L, false
+                        ))
+                        firmwareSpinner.adapter = ArrayAdapter(
+                            this, android.R.layout.simple_spinner_dropdown_item, firmwares
+                        )
+                        updateFirmwareActions()
+                    }
+                }
+            }
+        }.start()
+    }
+
+    private fun loadDeviceImage(device: IpswDevice) {
+        Thread {
+            try {
+                val page = httpGet("https://ipsw.me/${device.identifier}/")
+                val imageMatch = Regex(
+                    """<meta[^>]+property=["']og:image["'][^>]+content=["']([^"']+)["']""",
+                    RegexOption.IGNORE_CASE
+                ).find(page)
+                val imageUrl = imageMatch?.groupValues?.getOrNull(1)
+                    ?: Regex("""<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:image["']""",
+                        RegexOption.IGNORE_CASE).find(page)?.groupValues?.getOrNull(1)
+                    ?: return@Thread
+                val connection = URL(imageUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 20000
+                val bitmap = connection.inputStream.use { BitmapFactory.decodeStream(it) }
+                connection.disconnect()
+                runOnUiThread { if (bitmap != null) deviceImage.setImageBitmap(bitmap) }
+            } catch (_: Exception) {
+                // The device and firmware selectors remain available if no image is published.
+            }
+        }.start()
+    }
+
+    private fun updateFirmwareActions() {
+        val firmware = firmwares.getOrNull(firmwareSpinner.selectedItemPosition) ?: return
+        downloadButton.isEnabled = true
+        installPageButton.isEnabled = true
+        downloaderStatus.text =
+            "Selected iOS ${firmware.version} (${firmware.build}). Direct Apple URL ready."
+    }
+
+    private fun downloadSelectedFirmware() {
+        val firmware = firmwares.getOrNull(firmwareSpinner.selectedItemPosition) ?: return
+        try {
+            val request = DownloadManager.Request(Uri.parse(firmware.url)).apply {
+                setTitle("iOS ${firmware.version} IPSW")
+                setDescription("Downloading Apple firmware for ${devices.getOrNull(deviceSpinner.selectedItemPosition)?.name ?: "Apple device"}")
+                setMimeType("application/octet-stream")
+                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+                setDestinationInExternalPublicDir(
+                    Environment.DIRECTORY_DOWNLOADS,
+                    "OnyxIOSQEMU/${firmware.build}_Restore.ipsw"
+                )
+            }
+            val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
+            manager.enqueue(request)
+            downloaderStatus.text = "Download queued from Apple's direct CDN URL."
+            Toast.makeText(this, "IPSW download started", Toast.LENGTH_LONG).show()
+        } catch (e: Exception) {
+            downloaderStatus.text = "Could not start download: ${e.message ?: "unknown error"}"
+        }
+    }
+
+    private fun openInstallPage() {
+        val device = devices.getOrNull(deviceSpinner.selectedItemPosition) ?: return
+        val firmware = firmwares.getOrNull(firmwareSpinner.selectedItemPosition) ?: return
+        val page = "https://ipsw.me/install/${Uri.encode(device.identifier)}/${Uri.encode(firmware.build)}/"
+        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(page)))
+    }
+
+    private fun httpGet(address: String): String {
+        val connection = URL(address).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15000
+        connection.readTimeout = 25000
+        connection.requestMethod = "GET"
+        connection.setRequestProperty("User-Agent", "OnyxIOSQEMUAndroid/0.1")
+        return try {
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            connection.disconnect()
+        }
+    }
+
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
@@ -73,11 +363,10 @@ class MainActivity : Activity() {
             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         try {
             contentResolver.takePersistableUriPermission(
-                uri,
-                flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
+                uri, flags and Intent.FLAG_GRANT_READ_URI_PERMISSION
             )
         } catch (_: SecurityException) {
-            // A provider may grant temporary access only.
+            // Some document providers grant temporary access only.
         }
         inspectIpsw(uri)
     }
