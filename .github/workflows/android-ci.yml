@@ -20,8 +20,8 @@ jobs:
     timeout-minutes: 30
 
     env:
-      ANDROID_HOME: ${{ runner.temp }}/android-sdk
-      ANDROID_SDK_ROOT: ${{ runner.temp }}/android-sdk
+      ANDROID_HOME: /usr/local/lib/android/sdk
+      ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
 
     steps:
       - name: Checkout repository
@@ -33,14 +33,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Install Android command-line tools
-        uses: android-actions/setup-android@v3
-        with:
-          packages: ''
+      - name: Accept Android SDK licenses
+        run: yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      - name: Install required Android SDK packages
+      - name: Install Android SDK packages
         run: |
-          sdkmanager --sdk_root="${ANDROID_SDK_ROOT}" \
+          "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --install \
             "platform-tools" \
             "platforms;android-35" \
             "build-tools;35.0.0"
