@@ -1,0 +1,36 @@
+name: QEMU-iOS Android source check
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "native/prepare-qemu-ios.sh"
+      - "native/qemu-ios/**"
+      - ".github/workflows/qemu-ios-android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  verify-upstream:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout app
+        uses: actions/checkout@v4
+      - name: Install Git
+        run: sudo apt-get update && sudo apt-get install -y git
+      - name: Fetch pinned QEMU-iOS source
+        run: bash native/prepare-qemu-ios.sh "$RUNNER_TEMP/qemu-ios"
+      - name: Verify M68 iPhone 2G target documentation
+        run: |
+          grep -q 'iPhone OS 1.0' "$RUNNER_TEMP/qemu-ios/docs/m68/README.md"
+          grep -q 'iPhone-2G' "$RUNNER_TEMP/qemu-ios/docs/m68/README.md"
+          grep -q 'm68_board' "$RUNNER_TEMP/qemu-ios/hw/arm/ipod_touch_1g.c"
+          git -C "$RUNNER_TEMP/qemu-ios" rev-parse HEAD
+      - name: Upload pinned upstream source snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: qemu-ios-upstream-source
+          path: ${{ runner.temp }}/qemu-ios/
+          if-no-files-found: error
+          retention-days: 7
