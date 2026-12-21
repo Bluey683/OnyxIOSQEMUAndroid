@@ -44,6 +44,7 @@ private data class IpswFirmware(
 class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var gpuStatus: TextView
+    private lateinit var cpuStatus: TextView
     private lateinit var gpuView: GpuDiagnosticsView
     private lateinit var deviceSpinner: Spinner
     private lateinit var firmwareSpinner: Spinner
@@ -84,6 +85,12 @@ class MainActivity : Activity() {
             text = "Virtual disk: no image created yet."
             textSize = 14f
             setPadding(8, 8, 8, 12)
+        }
+
+        cpuStatus = TextView(this).apply {
+            text = CpuDiagnostics.report()
+            textSize = 14f
+            setPadding(12, 12, 12, 12)
         }
 
         gpuStatus = TextView(this).apply {
@@ -154,6 +161,7 @@ class MainActivity : Activity() {
             addView(importButton)
             addView(createDiskButton)
             addView(diskStatus)
+            addView(cpuStatus)
             addView(gpuStatus)
             addView(gpuView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 160
