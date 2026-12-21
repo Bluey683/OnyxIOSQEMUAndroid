@@ -22,7 +22,7 @@ Experimental Android front end for researching iOS firmware analysis and QEMU-ba
 
 ## Build
 
-Open the repository in Android Studio with Android SDK and JDK 17 or newer. Let Gradle sync, then build the `app` module.
+Open the repository in Android Studio with Android SDK and JDK 17 or newer. Let Gradle sync, then build the `app` module. GitHub Actions also builds the debug APK on pushes to `main`, pull requests, and manual runs (`workflow_dispatch`). The generated `OnyxIOSQEMUAndroid-debug` APK is published as a workflow artifact for 14 days. The CI currently invokes Gradle 8.9 directly; a Gradle wrapper is not included yet.
 
 ## Online IPSW downloader
 
