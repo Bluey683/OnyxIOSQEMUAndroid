@@ -5,16 +5,17 @@ The Android prototype imports an IPSW through the Storage Access Framework and p
 Current behavior:
 - counts ZIP entries, with a maximum of 10,000;
 - limits scanned uncompressed data to 512 MiB;
-- detects paths ending in `BuildManifest.plist` and `Restore.plist`;
+- reads XML or binary property lists up to 8 MiB each;
+- parses BuildManifest.plist / Restore.plist metadata when available;
+- displays ProductVersion, ProductBuildVersion, supported ProductTypes, DeviceClass and BoardConfig values;
 - lists selected kernel cache, iBoot and disk image entry names;
 - does not extract or alter the source IPSW.
 
-The safety limits mean a large archive may produce an incomplete scan. A positive manifest filename match is not cryptographic validation and does not prove that the package is genuine or compatible.
+A manifest may describe multiple device variants. The displayed product types and board configurations are candidates contained in that IPSW, not proof that the current Android phone emulates any of them. The safety limits mean a large archive may produce an incomplete scan. Parsing a plist is not cryptographic validation and does not prove that the package is genuine, signed, decryptable or bootable.
 
-Planned work:
-- parse XML and binary property-list manifests;
-- identify product type, board configuration, product version and build;
+Next work:
 - validate ZIP integrity and Apple signatures using documented, lawful methods;
-- add a controlled extraction workflow with path traversal and decompression-bomb protections.
+- add controlled extraction with path traversal and decompression-bomb protections;
+- investigate device-specific boot-chain and hardware emulation requirements before attempting QEMU boot.
 
 Do not treat an IPSW as a raw disk image or assume extraction alone makes it bootable.
