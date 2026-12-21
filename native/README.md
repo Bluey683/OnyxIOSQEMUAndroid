@@ -32,7 +32,7 @@ qemu-img resize iphone-storage.img 32G
 
 `qemu-img` creates/resizes image containers; it does not partition or format them. A board- and firmware-specific partition layout must be created separately and verified. Never modify an image with qemu-img while QEMU is using it.
 
-The Android qemu-img executable, disk manager UI, partitioner and JNI launch bridge are not implemented yet.
+The Android app now has a RAW image creation screen. It asks the Storage Access Framework for a destination and uses `Os.ftruncate` to create an empty sparse RAW file (1–128 GiB, subject to the selected storage provider). This creates the same simple RAW container format, but it is **not the qemu-img executable**. The actual Android `qemu-img` binary, partitioner and QEMU JNI launch bridge are still not implemented. Android Open Source Project's QEMU build defines a `qemu-img` target, which is a useful build reference: https://android.googlesource.com/platform/external/qemu/+/refs/heads/emu-main-dev/CMakeLists.txt
 
 ## GPU backend status
 
