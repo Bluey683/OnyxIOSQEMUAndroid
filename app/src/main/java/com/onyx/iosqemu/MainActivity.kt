@@ -3,6 +3,7 @@ package com.onyx.iosqemu
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
+import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.view.Gravity
 import android.widget.Button
@@ -11,6 +12,8 @@ import android.widget.TextView
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
+    private lateinit var gpuStatus: TextView
+    private lateinit var gpuView: GpuDiagnosticsView
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -33,14 +36,29 @@ class MainActivity : Activity() {
             }
         }
 
+        gpuStatus = TextView(this).apply { text = "GPU: initializing OpenGL ES..."; textSize = 14f; setPadding(12, 12, 12, 12) }
+        gpuView = GpuDiagnosticsView(this) { gpuStatus.text = it }
+
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             setPadding(24, 24, 24, 24)
             addView(importButton)
+            addView(gpuStatus)
+            addView(gpuView, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 160))
             addView(status)
         }
         setContentView(layout)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::gpuView.isInitialized) gpuView.onResume()
+    }
+
+    override fun onPause() {
+        if (::gpuView.isInitialized) gpuView.onPause()
+        super.onPause()
     }
 
     @Deprecated("Uses the platform document picker for broad Android compatibility")
