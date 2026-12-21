@@ -58,6 +58,8 @@ class MainActivity : Activity() {
     private var firmwares: List<IpswFirmware> = emptyList()
     private var loadingDevices = false
     private var loadingFirmwares = false
+    private var selectedIpswUri: Uri? = null
+    private lateinit var prepareBootButton: Button
     private val eventLogs = java.util.Collections.synchronizedList(mutableListOf<String>())
     private lateinit var logsView: TextView
 
@@ -92,6 +94,11 @@ class MainActivity : Activity() {
                 }
                 startActivityForResult(intent, REQUEST_IPSW)
             }
+        }
+        prepareBootButton = Button(this).apply {
+            text = "Extract boot files from IPSW"
+            isEnabled = false
+            setOnClickListener { prepareSelectedBootFiles() }
         }
         val createDiskButton = Button(this).apply {
             text = "Create RAW virtual disk (.img)"
@@ -207,6 +214,7 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24, 24, 24, 24)
             addView(importButton)
+            addView(prepareBootButton)
             addView(createDiskButton)
             addView(diskStatus)
             addView(cpuStatus)
@@ -506,7 +514,34 @@ class MainActivity : Activity() {
         inspectIpsw(uri)
     }
 
+    private fun prepareSelectedBootFiles() {
+        val source = selectedIpswUri ?: return
+        prepareBootButton.isEnabled = false
+        status.text = "Extracting boot-related IPSW files into app storage..."
+        addLog("INFO", "Starting extraction of selected IPSW boot assets")
+        Thread {
+            try {
+                val result = IpswBootExtractor.extract(this, source)
+                val summary = "Prepared ${result.files.size} boot-related files (${result.bytes / (1024L * 1024L)} MiB).\\nPrivate folder: ${result.directory.absolutePath}\\nThis is preparation only; QEMU boot is not connected yet."
+                addLog("INFO", "Extracted ${result.files.size} boot assets, ${result.bytes} bytes to ${result.directory.name}")
+                runOnUiThread {
+                    status.text = summary
+                    prepareBootButton.isEnabled = true
+                }
+            } catch (e: Exception) {
+                addLog("ERROR", "IPSW boot asset extraction failed: ${e.message}")
+                runOnUiThread {
+                    status.text = "Could not prepare boot files: ${e.message ?: "unknown extraction error"}"
+                    prepareBootButton.isEnabled = true
+                }
+            }
+        }.start()
+    }
+
     private fun inspectIpsw(uri: Uri) {
+        selectedIpswUri = uri
+        if (::prepareBootButton.isInitialized) prepareBootButton.isEnabled = true
+        addLog("INFO", "IPSW selected for inspection and boot-file preparation")
         status.text = "Inspecting selected file..."
         Thread {
             val result = try {
