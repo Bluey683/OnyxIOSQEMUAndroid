@@ -77,7 +77,8 @@ class MainActivity : Activity() {
                 }
                 startActivityForResult(intent, REQUEST_IPSW)
             }
-        }        val createDiskButton = Button(this).apply {
+        }
+        val createDiskButton = Button(this).apply {
             text = "Create RAW virtual disk (.img)"
             setOnClickListener { showCreateRawDiskDialog() }
         }
