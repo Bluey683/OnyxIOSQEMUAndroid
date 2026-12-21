@@ -49,7 +49,8 @@ qemu-img resize iphone-storage.img 32G
 
 - Android IPSW inspection and online downloader: prototype exists.
 - QEMU-iOS source: documented and pinned as a reference only.
-- Android/ARM64 QEMU, JNI bridge, Android qemu-img, disk creation UI, partitioner and guest boot: not implemented or tested.
+- Android/ARM64 QEMU, JNI bridge, Android qemu-img executable, partitioner and guest boot: not implemented or tested.
+- RAW disk creation UI: implemented using Android SAF and `Os.ftruncate`; it creates an empty RAW image, not a partitioned/bootable disk.
 - RAW is the planned disk format; no bootable iOS disk is claimed.
 
 ## References
