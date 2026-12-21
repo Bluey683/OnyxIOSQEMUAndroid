@@ -8,3 +8,32 @@ QEMU is not bundled yet. Before adding it, choose and pin a QEMU release, config
 ## GPU backend status
 
 The Android app currently probes the host OpenGL ES driver for diagnostics. No QEMU GPU backend is integrated yet. VirtIO-GPU/virgl support on Android and guest-side driver compatibility must be evaluated separately; it cannot be assumed for iOS firmware.
+
+
+This directory is reserved for Android NDK/CMake components and QEMU integration.
+
+## Selected QEMU-iOS source
+
+The selected research target is [samhenrigold/qemu-ios](https://github.com/samhenrigold/qemu-ios), pinned for review at `5cf978107abc26e3a5cb60996b964c0ad39424ef`. It contains device-specific Apple hardware models including iPhone 2G, 3GS, 4 and 5.
+
+**It is not bundled, cross-compiled for Android, or tested by this repository yet.** Its documented build flow uses patched FFmpeg and host-oriented helpers; its macOS app dylib is not an Android library. See [QEMU-iOS integration research](../docs/QEMU_IOS_UPSTREAM.md).
+
+Audit all per-file licenses before shipping source or binaries; QEMU is predominantly GPL-2.0. Keep Apple firmware separate.
+
+## Virtual disks
+
+RAW is the planned default:
+
+```sh
+qemu-img create -f raw iphone-storage.img 16G
+qemu-img info iphone-storage.img
+qemu-img resize iphone-storage.img 32G
+```
+
+`qemu-img` creates/resizes image containers; it does not partition or format them. A board- and firmware-specific partition layout must be created separately and verified. Never modify an image with qemu-img while QEMU is using it.
+
+The Android qemu-img executable, disk manager UI, partitioner and JNI launch bridge are not implemented yet.
+
+## GPU backend status
+
+The Android app probes the host OpenGL ES driver for diagnostics. No QEMU GPU backend is integrated. VirtIO-GPU/virgl support on Android and guest-side driver compatibility must be evaluated separately.
