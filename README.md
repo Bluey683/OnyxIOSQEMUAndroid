@@ -40,7 +40,7 @@ Use firmware you are authorized to access. Do not bypass device security, activa
 
 ## QEMU-iOS upstream research
 
-The selected source reference is [samhenrigold/qemu-ios](https://github.com/samhenrigold/qemu-ios), reviewed at commit `5cf978107abc26e3a5cb60996b964c0ad39424ef`. It documents device-specific machines for legacy iPod touch, iPhone 2G/3GS/4/5 and iPad 1. It is **not yet included or built for Android**. The Android NDK/ARM64 port, JNI bridge and physical-device boot tests remain to be done. See [docs/QEMU_IOS_UPSTREAM.md](docs/QEMU_IOS_UPSTREAM.md).
+The selected source reference is [samhenrigold/qemu-ios](https://github.com/samhenrigold/qemu-ios). Its M68 documentation describes the original iPhone 2G booting iPhone OS 1.0 build 1A543a with the `iPhone-2G` QEMU machine. A pinned-source fetch/verification script (`native/prepare-qemu-ios.sh`) and GitHub Actions source-check workflow have been added. They validate and archive upstream source only; they do not compile or boot QEMU. The Android NDK/ARM64 port, FirmwareKit preparation port, JNI bridge and device boot tests remain to be done. See [docs/QEMU_IOS_UPSTREAM.md](docs/QEMU_IOS_UPSTREAM.md) and [native/qemu-ios/README.md](native/qemu-ios/README.md).
 
 ## RAW virtual disk
 
