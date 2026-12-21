@@ -15,3 +15,8 @@ android {
         versionName = "0.1.0"
     }
 }
+
+dependencies {
+    // Parses Apple's XML and binary property-list files in IPSW archives.
+    implementation("com.googlecode.plist:dd-plist:1.28")
+}
