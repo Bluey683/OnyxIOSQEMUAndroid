@@ -1,6 +1,7 @@
 package com.onyx.iosqemu
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.BitmapFactory
@@ -14,7 +15,9 @@ import android.widget.AdapterView
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.ImageView
+import android.widget.EditText
 import android.widget.LinearLayout
+import android.text.InputType
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
@@ -48,6 +51,8 @@ class MainActivity : Activity() {
     private lateinit var downloaderStatus: TextView
     private lateinit var downloadButton: Button
     private lateinit var installPageButton: Button
+    private lateinit var diskStatus: TextView
+    private var pendingDiskBytes: Long = 0L
     private var devices: List<IpswDevice> = emptyList()
     private var firmwares: List<IpswFirmware> = emptyList()
     private var loadingDevices = false
@@ -71,6 +76,14 @@ class MainActivity : Activity() {
                 }
                 startActivityForResult(intent, REQUEST_IPSW)
             }
+        }        val createDiskButton = Button(this).apply {
+            text = "Create RAW virtual disk (.img)"
+            setOnClickListener { showCreateRawDiskDialog() }
+        }
+        diskStatus = TextView(this).apply {
+            text = "Virtual disk: no image created yet."
+            textSize = 14f
+            setPadding(8, 8, 8, 12)
         }
 
         gpuStatus = TextView(this).apply {
@@ -139,6 +152,8 @@ class MainActivity : Activity() {
             gravity = Gravity.CENTER_HORIZONTAL
             setPadding(24, 24, 24, 24)
             addView(importButton)
+            addView(createDiskButton)
+            addView(diskStatus)
             addView(gpuStatus)
             addView(gpuView, LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT, 160
@@ -370,11 +385,59 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun showCreateRawDiskDialog() {
+        val sizeInput = EditText(this).apply {
+            inputType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+            setText("8")
+            hint = "Size in GiB (1–128)"
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Create RAW virtual disk")
+            .setMessage("Creates an empty .img file. It is not partitioned or bootable iOS storage.")
+            .setView(sizeInput)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Create") { _, _ ->
+                val gib = sizeInput.text.toString().toDoubleOrNull()
+                if (gib == null || gib < 1.0 || gib > 128.0) {
+                    diskStatus.text = "Enter a size between 1 and 128 GiB."
+                    return@setPositiveButton
+                }
+                pendingDiskBytes = (gib * 1024.0 * 1024.0 * 1024.0).toLong()
+                val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/octet-stream"
+                    putExtra(Intent.EXTRA_TITLE, "iphone-storage.img")
+                }
+                startActivityForResult(intent, REQUEST_CREATE_DISK)
+            }
+            .show()
+    }
+
+    private fun createRawDisk(uri: Uri, sizeBytes: Long) {
+        diskStatus.text = "Creating RAW image..."
+        Thread {
+            val result = try {
+                contentResolver.openFileDescriptor(uri, "rw")?.use { descriptor ->
+                    android.system.Os.ftruncate(descriptor.fileDescriptor, sizeBytes)
+                } ?: throw IllegalStateException("Storage provider did not open the image.")
+                "RAW image created: " + (sizeBytes / (1024L * 1024L * 1024L)) + " GiB. Empty and unpartitioned."
+            } catch (e: Exception) {
+                "Could not create RAW image: " + (e.message ?: "storage provider error")
+            }
+            runOnUiThread { diskStatus.text = result }
+        }.start()
+    }
+
     @Deprecated("Uses the platform document picker for broad Android compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_IPSW || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri = data?.data ?: return
+        if (requestCode == REQUEST_CREATE_DISK) {
+            createRawDisk(uri, pendingDiskBytes)
+            return
+        }
+        if (requestCode != REQUEST_IPSW) return
         val flags = data.flags and
             (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
         try {
@@ -427,5 +490,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_IPSW = 1001
+        private const val REQUEST_CREATE_DISK = 1002
     }
 }
