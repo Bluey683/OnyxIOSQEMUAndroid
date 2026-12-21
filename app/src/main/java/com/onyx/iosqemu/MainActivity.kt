@@ -8,7 +8,6 @@ import android.view.Gravity
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.TextView
-import java.io.BufferedInputStream
 
 class MainActivity : Activity() {
     private lateinit var status: TextView
@@ -66,23 +65,20 @@ class MainActivity : Activity() {
         status.text = "Inspecting selected file..."
         Thread {
             val result = try {
-                contentResolver.openInputStream(uri)?.use { raw ->
-                    BufferedInputStream(raw).use { input ->
-                        val header = ByteArray(4)
-                        val count = input.read(header)
-                        val isZip = count >= 4 &&
-                            header[0] == 0x50.toByte() &&
-                            header[1] == 0x4b.toByte() &&
-                            header[2] == 0x03.toByte() &&
-                            header[3] == 0x04.toByte()
-                        if (isZip) {
-                            "ZIP container detected. Basic check passed.\n" +
-                                "This does not verify Apple signatures or boot compatibility."
-                        } else {
-                            "The selected file does not begin with a standard ZIP signature."
-                        }
+                val report = IpswInspector.inspect(this, uri)
+                buildString {
+                    appendLine(report.message)
+                    appendLine("Entries scanned: ${report.entryCount}")
+                    appendLine("BuildManifest.plist: ${if (report.hasBuildManifest) "found" else "not found"}")
+                    appendLine("Restore.plist: ${if (report.hasRestorePlist) "found" else "not found"}")
+                    if (report.importantEntries.isNotEmpty()) {
+                        appendLine()
+                        appendLine("Important files:")
+                        report.importantEntries.forEach { appendLine("• $it") }
                     }
-                } ?: "Unable to open the selected document."
+                    appendLine()
+                    append("Read-only scan only. Apple signatures, encryption and boot compatibility are not verified.")
+                }
             } catch (e: Exception) {
                 "Could not inspect file: ${e.message ?: "unknown error"}"
             }
