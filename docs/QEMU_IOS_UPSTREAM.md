@@ -1,0 +1,60 @@
+# QEMU-iOS upstream integration research
+
+## Selected upstream
+
+- Source: https://github.com/samhenrigold/qemu-ios
+- Reference revision: `5cf978107abc26e3a5cb60996b964c0ad39424ef` (2026-11-29).
+- QEMU is predominantly GPL-2.0; individual files may carry compatible licenses. Preserve per-file notices and audit the complete tree before redistribution.
+
+This is a source reference only. It has NOT been vendored, cross-compiled for Android, or tested on an Android device. Its documented build path uses patched FFmpeg and host-oriented helpers; its macOS dylib is not an Android backend.
+
+## Device models listed upstream
+
+| Machine | Device |
+|---|---|
+| `iPod-Touch-1G` | iPod touch 1G |
+| `iPhone-2G` | iPhone 2G |
+| `iPod-Touch` | iPod touch 2G |
+| `n18` | iPod touch 3G |
+| `n88` | iPhone 3GS |
+| `iPod-Touch-4G` | iPod touch 4G |
+| `iPhone-4` | iPhone 4 GSM |
+| `iPhone-5` | iPhone 5 |
+| `ipad1` | iPad 1 |
+
+This is not universal iPhone/iOS support. Firmware compatibility is device/build-specific.
+
+## Android ARM64 port plan
+
+1. Pin the upstream revision and audit all dependencies and licenses.
+2. Create a reproducible Android NDK/ARM64 cross-build for the QEMU system ARM target; do not reuse the macOS dylib.
+3. Build a JNI bridge around a controlled QEMU entry point. Pass argv arrays; never interpolate IPSW paths into shell commands.
+4. Package the arm64-v8a executable and shared libraries with license notices.
+5. Expose a machine model only after a repeatable boot test with a documented IPSW build.
+6. Test TCG speed, memory pressure, display/input/audio and lifecycle on physical Android devices, including 4 GB RAM devices. Do not assume KVM.
+
+## RAW disk images
+
+RAW is the planned default:
+
+```sh
+qemu-img create -f raw iphone-storage.img 16G
+qemu-img info iphone-storage.img
+qemu-img resize iphone-storage.img 32G
+```
+
+`qemu-img` creates/manages the image container; it does not create a partition table or iOS filesystem. Partitioning and formatting require a separate tool and a verified board/firmware-specific layout. Never claim a generic GPT/MBR image is bootable iOS storage. Do not modify an image with qemu-img while QEMU has it open.
+
+## Implementation status
+
+- Android IPSW inspection and online downloader: prototype exists.
+- QEMU-iOS source: documented and pinned as a reference only.
+- Android/ARM64 QEMU, JNI bridge, Android qemu-img, disk creation UI, partitioner and guest boot: not implemented or tested.
+- RAW is the planned disk format; no bootable iOS disk is claimed.
+
+## References
+
+- https://github.com/samhenrigold/qemu-ios
+- https://github.com/devos50/qemu-ios
+- https://www.qemu.org/docs/master/tools/qemu-img.html
+- https://www.qemu.org/docs/master/system/images.html
