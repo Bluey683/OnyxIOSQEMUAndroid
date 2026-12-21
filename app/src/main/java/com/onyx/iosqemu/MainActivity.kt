@@ -4,6 +4,9 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.Intent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.IntentFilter
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Bundle
@@ -59,6 +62,24 @@ class MainActivity : Activity() {
     private var loadingDevices = false
     private var loadingFirmwares = false
     private var selectedIpswUri: Uri? = null
+    private var trackedDownloadId: Long = -1L
+    private val downloadCompleteReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != DownloadManager.ACTION_DOWNLOAD_COMPLETE) return
+            val id = intent.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L)
+            if (id != trackedDownloadId) return
+            val downloadedUri = (getSystemService(DOWNLOAD_SERVICE) as DownloadManager)
+                .getUriForDownloadedFile(id)
+            if (downloadedUri == null) {
+                addLog("ERROR", "IPSW download failed or file URI is unavailable (download id $id)")
+                return
+            }
+            selectedIpswUri = downloadedUri
+            addLog("INFO", "IPSW download completed; starting automatic boot-asset extraction")
+            if (::prepareBootButton.isInitialized) runOnUiThread { prepareBootButton.isEnabled = true }
+            extractBootFiles(downloadedUri)
+        }
+    }
     private lateinit var prepareBootButton: Button
     private val eventLogs = java.util.Collections.synchronizedList(mutableListOf<String>())
     private lateinit var logsView: TextView
@@ -233,7 +254,19 @@ class MainActivity : Activity() {
             addView(status)
         }
         setContentView(ScrollView(this).apply { addView(layout) })
+        val downloadFilter = IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE)
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(downloadCompleteReceiver, downloadFilter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            @Suppress("DEPRECATION")
+            registerReceiver(downloadCompleteReceiver, downloadFilter)
+        }
         loadDevices()
+    }
+
+    override fun onDestroy() {
+        try { unregisterReceiver(downloadCompleteReceiver) } catch (_: IllegalArgumentException) { }
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -419,7 +452,7 @@ class MainActivity : Activity() {
                 )
             }
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
-            manager.enqueue(request)
+            trackedDownloadId = manager.enqueue(request)
             downloaderStatus.text = "Download queued from Apple's direct CDN URL."
             Toast.makeText(this, "IPSW download started", Toast.LENGTH_LONG).show()
         } catch (e: Exception) {
@@ -516,8 +549,12 @@ class MainActivity : Activity() {
 
     private fun prepareSelectedBootFiles() {
         val source = selectedIpswUri ?: return
-        prepareBootButton.isEnabled = false
-        status.text = "Extracting boot-related IPSW files into app storage..."
+        extractBootFiles(source)
+    }
+
+    private fun extractBootFiles(source: Uri) {
+        if (::prepareBootButton.isInitialized) runOnUiThread { prepareBootButton.isEnabled = false }
+        runOnUiThread { status.text = "Extracting boot-related IPSW files into app storage..." }
         addLog("INFO", "Starting extraction of selected IPSW boot assets")
         Thread {
             try {
@@ -526,13 +563,13 @@ class MainActivity : Activity() {
                 addLog("INFO", "Extracted ${result.files.size} boot assets, ${result.bytes} bytes to ${result.directory.name}")
                 runOnUiThread {
                     status.text = summary
-                    prepareBootButton.isEnabled = true
+                    if (::prepareBootButton.isInitialized) prepareBootButton.isEnabled = true
                 }
             } catch (e: Exception) {
                 addLog("ERROR", "IPSW boot asset extraction failed: ${e.message}")
                 runOnUiThread {
                     status.text = "Could not prepare boot files: ${e.message ?: "unknown extraction error"}"
-                    prepareBootButton.isEnabled = true
+                    if (::prepareBootButton.isInitialized) prepareBootButton.isEnabled = true
                 }
             }
         }.start()
