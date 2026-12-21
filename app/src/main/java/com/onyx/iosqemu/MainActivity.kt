@@ -320,7 +320,7 @@ class MainActivity : Activity() {
                 setAllowedOverRoaming(false)
                 setDestinationInExternalPublicDir(
                     Environment.DIRECTORY_DOWNLOADS,
-                    "OnyxIOSQEMU/${firmware.build}_Restore.ipsw"
+                    "OnyxIOSQEMU_${firmware.build}_Restore.ipsw"
                 )
             }
             val manager = getSystemService(DOWNLOAD_SERVICE) as DownloadManager
